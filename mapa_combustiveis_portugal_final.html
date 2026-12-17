@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de Combustíveis — Portugal</title>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+:root{
+ --bg:#f4f7fb;--panel:rgba(255,255,255,.94);--text:#142033;--muted:#6b778c;
+ --line:#e4e9f1;--accent:#0b63ce;--accent2:#084a9e;--good:#16834b;
+ --shadow:0 16px 45px rgba(20,32,51,.13);--radius:18px
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+#map{position:fixed;inset:0;z-index:0}
+.appbar{position:fixed;z-index:1000;top:18px;left:18px;right:18px;display:flex;align-items:center;gap:14px;pointer-events:none}
+.brand{pointer-events:auto;background:rgba(255,255,255,.95);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.7);box-shadow:var(--shadow);border-radius:16px;padding:11px 15px;display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#0b63ce,#062f73);display:grid;place-items:center;color:#fff;font-size:20px}
+.brand b{display:block;font-size:15px}.brand span{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.topsearch{pointer-events:auto;flex:1;max-width:760px;position:relative}
+.topsearch input{width:100%;height:50px;border:0;border-radius:16px;background:rgba(255,255,255,.96);box-shadow:var(--shadow);padding:0 48px 0 18px;font-size:14px;outline:none}
+.topsearch .icon{position:absolute;right:17px;top:14px;color:#7a8799}
+.actions{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+.btn{border:0;background:rgba(255,255,255,.95);box-shadow:var(--shadow);height:46px;padding:0 14px;border-radius:14px;font-weight:700;color:var(--text);cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}.btn:hover{transform:translateY(-1px)}
+.panel{position:fixed;z-index:900;left:18px;top:88px;width:365px;max-height:calc(100vh - 106px);overflow:auto;background:var(--panel);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.75);border-radius:20px;box-shadow:var(--shadow);padding:15px}
+.panel::-webkit-scrollbar{width:6px}.panel::-webkit-scrollbar-thumb{background:#d6dde8;border-radius:8px}
+.section{padding:4px 2px 14px}.section+.section{border-top:1px solid var(--line);padding-top:14px}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.section-title b{font-size:13px}.count{font-size:11px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:11px;font-weight:800;color:#536176;display:block;margin:0 0 5px}
+select,input[type=number]{width:100%;height:40px;border:1px solid var(--line);border-radius:11px;padding:0 10px;background:#fff;color:var(--text);outline:none;font:inherit;font-size:12px}
+input[type=number]{appearance:textfield}
+.filter-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.mini{height:39px;border:1px solid var(--line);border-radius:11px;background:#fff;font-weight:700;cursor:pointer}
+.mini.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.status{font-size:11px;color:var(--muted);line-height:1.45;margin-top:8px}
+.status strong{color:var(--text)}
+.station-list{display:flex;flex-direction:column;gap:8px}
+.station{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px;cursor:pointer;transition:.15s}
+.station:hover{border-color:#b9c9df;box-shadow:0 7px 20px rgba(20,32,51,.07);transform:translateY(-1px)}
+.station-top{display:flex;justify-content:space-between;gap:10px}
+.station-name{font-weight:800;font-size:12px;line-height:1.25}
+.station-meta{font-size:10px;color:var(--muted);line-height:1.4;margin-top:3px}
+.price{font-weight:900;font-size:16px;color:var(--accent);white-space:nowrap}
+.price small{font-size:9px;font-weight:700;color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:4px;background:#edf5ff;color:#0754aa;border-radius:999px;padding:4px 7px;font-size:9px;font-weight:800;margin-top:7px}
+.empty{padding:25px 10px;text-align:center;color:var(--muted);font-size:12px}
+.loading{position:fixed;z-index:1100;inset:0;background:rgba(244,247,251,.8);backdrop-filter:blur(7px);display:grid;place-items:center}
+.loading-card{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:22px 26px;text-align:center}
+.spinner{width:28px;height:28px;border:3px solid #dfe7f3;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.legend{position:fixed;z-index:700;right:18px;bottom:18px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;font-size:10px;color:var(--muted)}
+.leaflet-control-zoom{border:0!important;box-shadow:var(--shadow)!important}.leaflet-control-zoom a{border:0!important}
+.popup h3{margin:0 0 5px;font-size:14px}.popup p{margin:3px 0;font-size:11px;color:#5d6879}.popup .big{font-size:20px;font-weight:900;color:var(--accent)}
+@media(max-width:850px){
+ body{overflow:auto}.appbar{top:10px;left:10px;right:10px;flex-wrap:wrap}.brand{flex:1}.actions{display:none}.topsearch{order:3;flex-basis:100%;max-width:none}.topsearch input{height:46px}
+ .panel{left:10px;right:10px;top:122px;width:auto;max-height:calc(100vh - 135px);border-radius:18px}
+ .legend{display:none}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="appbar">
+  <div class="brand">
+    <div class="logo">⛽</div>
+    <div><b>Mapa de Combustíveis</b><span>Portugal · preços dos postos</span></div>
+  </div>
+  <div class="topsearch">
+    <input id="q" placeholder="Pesquisar posto, marca, localidade ou concelho…">
+    <div class="icon">⌕</div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="near">📍 Perto de mim</button>
+    <button class="btn primary" id="refresh">↻ Atualizar</button>
+  </div>
+</div>
+
+<aside class="panel">
+  <div class="section">
+    <div class="section-title"><b>Filtrar postos</b><span class="count" id="count">A carregar…</span></div>
+    <div class="grid2">
+      <div><label>Distrito</label><select id="district"><option value="">Todos</option></select></div>
+      <div><label>Concelho</label><select id="municipality"><option value="">Todos</option></select></div>
+    </div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>Combustível</label><select id="fuel"><option value="">Todos</option></select></div>
+      <div><label>Marca</label><select id="brand"><option value="">Todas</option></select></div>
+    </div>
+    <div class="grid2" style="margin-top:8px">
+      <div><label>Preço mínimo (€)</label><input id="min" type="number" step="0.001" min="0" placeholder="0,000"></div>
+      <div><label>Preço máximo (€)</label><input id="max" type="number" step="0.001" min="0" placeholder="∞"></div>
+    </div>
+    <div class="filter-actions">
+      <button class="mini primary" id="apply">Aplicar filtros</button>
+      <button class="mini" id="clear">Limpar</button>
+    </div>
+    <div class="status" id="status">A obter preços diretamente da <strong>DGEG</strong>…</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><b>Ordenação</b></div>
+    <div class="grid2">
+      <div><label>Ordenar por</label><select id="sort"><option value="price">Preço mais baixo</option><option value="distance">Mais perto</option><option value="name">Nome</option><option value="updated">Atualização</option></select></div>
+      <div><label>Resultados</label><select id="limit"><option value="100">100</option><option value="250">250</option><option value="500">500</option><option value="1000">1000</option></select></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title"><b>Postos</b><span class="count" id="shown"></span></div>
+    <div id="results" class="station-list"></div>
+  </div>
+</aside>
+
+<div class="legend">Fonte: DGEG · preços comunicados pelos postos · atualizados dinamicamente</div>
+
+<div class="loading" id="loading">
+  <div class="loading-card"><div class="spinner"></div><b>A carregar preços atualizados…</b><div class="status">A consultar a fonte oficial da DGEG.</div></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+const API="https://precoscombustiveis.dgeg.gov.pt/api/PrecoComb";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+const norm=s=>String(s??"")
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g,"")
+  .toLocaleLowerCase("pt-PT")
+  .trim();
+const priceNum=v=>{
+  if(typeof v==="number") return Number.isFinite(v)?v:NaN;
+  let s=String(v??"").trim().replace(/\s/g,"");
+  if(!s) return NaN;
+  s=s.replace(/€/g,"");
+  const comma=s.lastIndexOf(",");
+  const dot=s.lastIndexOf(".");
+  if(comma>=0 && dot>=0){
+    if(comma>dot) s=s.replace(/\./g,"").replace(",",".");
+    else s=s.replace(/,/g,"");
+  }else if(comma>=0){
+    s=s.replace(",",".");
+  }
+  const m=s.match(/[0-9]+(?:\.[0-9]+)?/);
+  const n=m?Number(m[0]):NaN;
+  return Number.isFinite(n)?n:NaN;
+};
+const distance=(a,b,c,d)=>{const R=6371,p=Math.PI/180,x=Math.sin((c-a)*p/2)**2+Math.cos(a*p)*Math.cos(c*p)*Math.sin((d-b)*p/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+
+const map=L.map("map",{zoomControl:false}).setView([39.6,-8.0],7);
+L.control.zoom({position:"bottomright"}).addTo(map);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+const cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:45,disableClusteringAtZoom:14});
+map.addLayer(cluster);
+
+let rows=[], stations=[], fuels=[], userPos=null, allLoadedAt=null;
+
+async function getJSON(url){
+  const r=await fetch(url,{headers:{"Accept":"application/json"}});
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  const j=await r.json();
+  if(j && j.status===false) throw new Error(j.mensagem||"A DGEG recusou o pedido");
+  return j;
+}
+function resultArray(j){
+  if(Array.isArray(j))return j;
+  if(Array.isArray(j?.resultado))return j.resultado;
+  if(Array.isArray(j?.resultado?.Dados))return j.resultado.Dados;
+  if(Array.isArray(j?.resultado?.data))return j.resultado.data;
+  if(Array.isArray(j?.data))return j.data;
+  return [];
+}
+async function loadLive(){
+  $("loading").style.display="grid";
+  $("status").textContent="A obter tipos de combustível e preços diretamente da DGEG…";
+  const types=resultArray(await getJSON(API+"/GetTiposCombustiveis"));
+  fuels=types.filter(x=>x.fl_rodoviario!==false).map(x=>({id:x.Id||x.id,name:x.Descritivo||x.descritivo||x.Nome||x.nome})).filter(x=>x.name);
+  if(!fuels.length) throw new Error("Não foi possível obter os tipos de combustível da DGEG.");
+
+  const chunks=await Promise.all(fuels.map(async f=>{
+    const url=API+"/PesquisarPostos?idsTiposComb="+encodeURIComponent(f.id)+"&idMarca=&idTipoPosto=&idDistrito=&idsMunicipios=&qtdPorPagina=5000&pagina=1";
+    const j=await getJSON(url);
+    return resultArray(j).map(x=>({...x,_fuel:f.name,_fuelId:f.id}));
+  }));
+  rows=chunks.flat().map(x=>normalizeRow(x)).filter(x=>x.lat!==null&&x.lng!==null&&Number.isFinite(x.price)&&x.price>0);
+  stations=aggregateStations(rows);
+  allLoadedAt=new Date();
+  populateFilters();
+  render();
+  $("status").innerHTML="Dados carregados da <strong>DGEG</strong>. Os preços têm a data/hora de atualização comunicada por cada posto.";
+  $("loading").style.display="none";
+}
+function normalizeRow(x){
+  return {
+    id:x.Id??x.id??null,
+    name:x.Nome??x.nome??x.NomePosto??x.name??"",
+    type:x.TipoPosto??x.tipoPosto??x.station_type??"",
+    municipality:x.Municipio??x.municipality??"",
+    district:x.Distrito??x.district??"",
+    brand:x.Marca??x.brand??"",
+    fuel:x._fuel,
+    price:priceNum(x.Preco??x.preco??x.price_eur??x.price),
+    updated:x.DataAtualizacao??x.dataAtualizacao??x.updated_at??"",
+    address:x.Morada??x.address??"",
+    locality:x.Localidade??x.locality??"",
+    postcode:x.CodPostal??x.codPostal??x.postcode??"",
+    lat:Number(x.Latitude??x.latitude??x.lat),
+    lng:Number(x.Longitude??x.longitude??x.lon)
+  };
+}
+function aggregateStations(rs){
+  const m=new Map();
+  for(const r of rs){
+    const key=(r.id||norm(r.name)+"|"+norm(r.address)+"|"+r.lat.toFixed(5)+"|"+r.lng.toFixed(5));
+    if(!m.has(key))m.set(key,{id:r.id,name:r.name,type:r.type,municipality:r.municipality,district:r.district,brand:r.brand,address:r.address,locality:r.locality,postcode:r.postcode,lat:r.lat,lng:r.lng,prices:[],updated:[]});
+    const s=m.get(key);s.prices.push({fuel:r.fuel,price:r.price,updated:r.updated});if(r.updated)s.updated.push(r.updated);
+  }
+  return [...m.values()];
+}
+function fillSelect(el,vals,all){
+  const old=el.value;
+  el.innerHTML="<option value=''>"+all+"</option>"+[...new Set(vals.filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt")).map(v=>"<option value='"+esc(v)+"'>"+esc(v)+"</option>").join("");
+  if(vals.includes(old))el.value=old;
+}
+function populateFilters(){
+  fillSelect($("district"),stations.map(x=>x.district),"Todos");
+  fillSelect($("fuel"),fuels.map(x=>x.name),"Todos");
+  fillSelect($("brand"),stations.map(x=>x.brand),"Todas");
+  updateMunicipalities();
+}
+function updateMunicipalities(){
+  const d=$("district").value;
+  const list=d?stations.filter(x=>x.district===d):stations;
+  const old=$("municipality").value;
+  fillSelect($("municipality"),list.map(x=>x.municipality),"Todos");
+  if(list.some(x=>x.municipality===old))$("municipality").value=old;
+}
+function filtered(){
+  const q=norm($("q").value),d=$("district").value,m=$("municipality").value,f=$("fuel").value,b=$("brand").value;
+  const min=parseFloat($("min").value),max=parseFloat($("max").value);
+  let a=stations.filter(s=>{
+    if(d&&s.district!==d)return false;if(m&&s.municipality!==m)return false;if(b&&s.brand!==b)return false;
+    if(q){
+      const queryParts=q.split(/\s+/).filter(Boolean);
+      const fields={
+        name:norm(s.name), brand:norm(s.brand), address:norm(s.address),
+        locality:norm(s.locality), municipality:norm(s.municipality), district:norm(s.district)
+      };
+      const locationFields=[fields.district,fields.municipality,fields.locality];
+      const generalFields=[fields.name,fields.brand,fields.address,...locationFields];
+      const matches=queryParts.every(term=>{
+        const exactLocation=locationFields.some(v=>v===term);
+        if(exactLocation) return true;
+        const locationMatch=locationFields.some(v=>v.includes(term));
+        if(locationMatch) return true;
+        return generalFields.some(v=>v.includes(term));
+      });
+      if(!matches) return false;
+    }
+    if(f){const p=s.prices.find(x=>x.fuel===f);if(!p)return false;if(Number.isFinite(min)&&p.price<min)return false;if(Number.isFinite(max)&&p.price>max)return false}
+    else if(Number.isFinite(min)||Number.isFinite(max)){const ps=s.prices.filter(x=>Number.isFinite(x.price));if(!ps.some(p=>(!Number.isFinite(min)||p.price>=min)&&(!Number.isFinite(max)||p.price<=max)))return false}
+    return true;
+  });
+  return a;
+}
+function stationPrice(s){
+  const f=$("fuel").value;
+  if(f)return s.prices.find(p=>p.fuel===f)||null;
+  return s.prices.slice().sort((a,b)=>a.price-b.price)[0]||null;
+}
+function render(){
+  updateMunicipalities();
+  let a=filtered(),sort=$("sort").value;
+  if(sort==="price")a.sort((x,y)=>(stationPrice(x)?.price??999)-(stationPrice(y)?.price??999));
+  if(sort==="name")a.sort((x,y)=>x.name.localeCompare(y.name,"pt"));
+  if(sort==="updated")a.sort((x,y)=>(stationPrice(y)?.updated||"").localeCompare(stationPrice(x)?.updated||""));
+  if(sort==="distance"&&userPos)a.sort((x,y)=>distance(userPos[0],userPos[1],x.lat,x.lng)-distance(userPos[0],userPos[1],y.lat,y.lng));
+  $("count").textContent=a.length.toLocaleString("pt-PT")+" postos";
+  const show=a.slice(0,Number($("limit").value));$("shown").textContent="a mostrar "+show.length;
+  cluster.clearLayers();
+  for(const s of show){
+    const p=stationPrice(s);if(!p)continue;
+    const marker=L.marker([s.lat,s.lng]).bindPopup("<div class='popup'><h3>"+esc(s.name)+"</h3><div class='big'>"+p.price.toFixed(3).replace(".",",")+" €</div><p>"+esc(p.fuel)+" · "+esc(s.brand)+"</p><p>"+esc(s.address)+"</p><p>"+esc(s.municipality)+" · "+esc(s.district)+"</p><p>Atualizado: "+esc(p.updated||"não indicado")+"</p></div>");
+    cluster.addLayer(marker);
+  }
+  $("results").innerHTML=show.map((s,i)=>{
+    const p=stationPrice(s),d=userPos?distance(userPos[0],userPos[1],s.lat,s.lng):null;
+    return "<div class='station' data-i='"+i+"'><div class='station-top'><div><div class='station-name'>"+esc(s.name)+"</div><div class='station-meta'>"+esc(s.brand)+" · "+esc(p?.fuel||"")+"<br>"+esc(s.locality||s.municipality)+"</div></div><div class='price'>"+(p?p.price.toFixed(3).replace(".",",")+" €":"—")+"<small>/L</small></div></div><div class='badge'>"+(d!=null?d.toFixed(1).replace(".",",")+" km · ":"")+"Atualizado "+esc(p?.updated||"sem data")+"</div></div>";
+  }).join("")||"<div class='empty'>Não foram encontrados postos com estes filtros.</div>";
+  [...$("results").children].forEach((el,i)=>el.onclick=()=>{const s=show[i];if(!s)return;map.setView([s.lat,s.lng],15);cluster.eachLayer(m=>{const p=m.getLatLng();if(Math.abs(p.lat-s.lat)<1e-7&&Math.abs(p.lng-s.lng)<1e-7)m.openPopup()})});
+}
+async function locate(){
+  if(!navigator.geolocation){$("status").textContent="Este navegador não disponibiliza geolocalização.";return}
+  $("status").textContent="A obter a tua localização…";
+  navigator.geolocation.getCurrentPosition(p=>{userPos=[p.coords.latitude,p.coords.longitude];map.setView(userPos,12);$("sort").value="distance";render();$("status").innerHTML="Localização ativa. A ordenar os postos por distância."},()=>{$("status").textContent="Não foi possível obter a localização. Verifica a permissão do navegador."},{enableHighAccuracy:true,timeout:12000,maximumAge:300000});
+}
+$("district").addEventListener("change",()=>{updateMunicipalities();render()});
+["municipality","fuel","brand","sort","limit"].forEach(id=>$(id).addEventListener("change",render));
+$("q").addEventListener("input",render);
+$("apply").onclick=render;
+$("clear").onclick=()=>{$("q").value="";$("district").value="";$("municipality").value="";$("fuel").value="";$("brand").value="";$("min").value="";$("max").value="";$("sort").value="price";render()};
+$("near").onclick=locate;
+$("refresh").onclick=async()=>{try{await loadLive()}catch(e){$("loading").style.display="none";$("status").textContent="Erro ao atualizar: "+e.message}};
+loadLive().catch(e=>{console.error(e);$("loading").innerHTML="<div class='loading-card'><b>Não foi possível carregar os preços.</b><div class='status'>Verifica a ligação à internet e tenta novamente. "+esc(e.message)+"</div><button class='mini primary' style='margin-top:12px' onclick='location.reload()'>Tentar novamente</button></div>"});
+</script>
+</body>
+</html>
